@@ -16,14 +16,8 @@ git clone https://github.com/j-a-dietrich/SubLibMatching
 git clone https://github.com/j-a-dietrich/MS2X
 git clone https://github.com/j-a-dietrich/NapKinSimilarity
 pip install "matchms>=0.26,<0.34" "rdkit>=2024.3.5,<2025" "numpy>=2" numba find-mfs tqdm pandas
-export PYTHONPATH=SubLibMatching:MS2X:NapKinSimilarity:shim
+export PYTHONPATH=SubLibMatching;MS2X;NapKinSimilarity\NapkinSimilarity
 ```
-
-The README's clone URLs are malformed (`https://https://`); use the ones above. `PYTHONPATH` replaces the author's hardcoded `sys.path` folders.
-
-## Required shim
-
-`SubLibMatching.py` imports `compression_distance.score_spectra`, which was retrieve from the earlier cloned repository: https://github.com/j-a-dietrich/NapkinSimilarity.
 
 ```python
 import numpy as np

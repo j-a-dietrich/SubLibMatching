@@ -21,9 +21,9 @@ Clone the following repositories and install them:
 
 ```bash
 mkdir SubLibMatchingDirectory
-git clone https://https://github.com/j-a-dietrich/MS2X
-git clone https://https://github.com/j-a-dietrich/NapKinSimilarity
-git clone https://https://github.com/j-a-dietrich/SubLibMatching
+git clone https://github.com/j-a-dietrich/MS2X
+git clone https://github.com/j-a-dietrich/NapKinSimilarity
+git clone https://github.com/j-a-dietrich/SubLibMatching
 cd SubLibMatching
 ## install dependencies and juypter-notebook (will be updated here soon)
 jupyter-notebook
