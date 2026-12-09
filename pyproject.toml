@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sublibmatching"
 version = "1.0.0"
-description = "Substructure library matching"
+description = "Combines library matching (through NapkinSimilarity score) with MS2X substructure annotations"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
