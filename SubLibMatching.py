@@ -9,9 +9,9 @@ from matchms.importing import load_from_mgf, load_from_msp
 
 import sys
 sys.path.append("../WP4A_MS2X/")
-sys.path.append("../WP4B_NapkinSim/NapkinSimilarity/")
+sys.path.append("../WP4B_NapkinSim/")
 from ms2x import MS2X
-from compression_distance import score_spectra
+from Napkin_Similarity.compression_distance import score_spectra
 #from napkin_similarity import run_with_certainty as density_score
 
 
