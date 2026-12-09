@@ -11,7 +11,7 @@ import sys
 sys.path.append("../WP4A_MS2X/")
 sys.path.append("../WP4B_NapkinSim/")
 from ms2x import MS2X
-from Napkin_Similarity.compression_distance import score_spectra
+from NapkinSimilarity.compression_distance import score_spectra
 #from napkin_similarity import run_with_certainty as density_score
 
 
