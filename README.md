@@ -17,16 +17,17 @@ SubLibMatching proposes a paradigm shift in conventional MS² library matching, 
 
 ### Installation
 
-Clone the following repositories and install them:
+```bash
+conda create -n sublib python=3.11
+conda activate sublib
+pip install git+https://github.com/j-a-dietrich/SubLibMatching
+```
+
+This also installs [MS2X](https://github.com/j-a-dietrich/MS2X) and [NapkinSimilarity](https://github.com/j-a-dietrich/NapkinSimilarity). For development, clone the three repositories and install them editable, the dependencies first:
 
 ```bash
-mkdir SubLibMatchingDirectory
-git clone https://github.com/j-a-dietrich/MS2X
-git clone https://github.com/j-a-dietrich/NapKinSimilarity
-git clone https://github.com/j-a-dietrich/SubLibMatching
-cd SubLibMatching
-## install dependencies and juypter-notebook (will be updated here soon)
-jupyter-notebook
+pip install -e ./NapkinSimilarity -e ./MS2X
+pip install --no-deps -e ./SubLibMatching
 ```
 
 ### Running pipeline
@@ -37,13 +38,15 @@ download *WFSR_SubLib.json* from https://zenodo.org/records/24744937
 from matchms.importing import load_from_mgf
 from SubLibMatching import SubLibMatching
 
-examples = list(load_from_mgf("examples.mgf"))
-s = SubLibMatching(examples)
+references = list(load_from_mgf("WFSR-LIBRARY.mgf"))  # the library the SubLib was built from
+queries = list(load_from_mgf("my_queries.mgf"))
+
+s = SubLibMatching(references)
 s.init_ref_library("WFSR_SubLib.json")
-predictions = s.predict(examples, threshold=0.0) # if threshold 0.9 then only with compression distance > 0.9 are analyzed for substructure matches
+predictions = s.predict(queries, threshold=0.5)  # only pairs with NapkinSimilarity score > threshold are kept
 ```
 
-output format is a pandas dataframe
+The output is a pandas DataFrame with one row per (query, reference) pair: `query_idx`, `ref_idx`, `score`, the top `match_mz` fragments, their `match_score`, `certainty_score` and the RDKit `match_substructure` of each top fragment (`None` if the library has none).
 
 #### 🤔 What are these pre-computed substructures?
 
@@ -54,7 +57,7 @@ output format is a pandas dataframe
  
  please cite the Federico et. al. and our publication if you use the combined. <br>
 
- The json file needs to placed in the same folder as the SubLib.py file.
+ Pass the path of the json file to `init_ref_library`.
  ❗The pre-computed substructures need to match the reference library. You cannot use the pre-computed substructures with another reference library.
 
 ### 🧮 How to use a different reference library
@@ -64,9 +67,9 @@ output format is a pandas dataframe
 ⏱︎ for the WFSR-Library (6993 spectra), it took us 8:34:05 hours.
 
 ```Python
-from matchms.importing import load_from_mgf
 from SubLibMatching import SubLibMatching
-s = SubLibMatching("../DATASETS/WFSR-LIBRARY.mgf")
+
+s = SubLibMatching([])  # reference spectra are not needed for building
 s.create_ref_library(
     input_spectra="../DATASETS/WFSR-LIBRARY.mgf", 
     outfile_name="WFSR_SubLib",
@@ -88,6 +91,6 @@ We do not want to make any promises we cannot deliver, but interesting future di
 ---
 
 ## 📚 Citation
-If you use Spectral Alerts in your research, please cite our work:
+If you use SubLibMatching in your research, please cite our work:
 
 coming soon

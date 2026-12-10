@@ -3,20 +3,21 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sublibmatching"
+name = "SubLibMatching"
 version = "1.0.0"
 description = "Combines library matching (through NapkinSimilarity score) with MS2X substructure annotations"
 readme = "README.md"
 license = { text = "Apache-2.0" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "NapkinSimilarity @ git+https://github.com/j-a-dietrich/NapkinSimilarity.git",
     "ms2x @ git+https://github.com/j-a-dietrich/MS2X.git",
-    "matchms>=0.26,<0.34",
-    "pandas==2.3.3",
-    "rdkit==2024.9.6",
-    "tqdm==4.70.1"
+    "matchms>=0.27",
+    "pandas>=2.2",
+    "rdkit>=2024.3.5",
+    "tqdm>=4.65",
 ]
 
-[tool.setuptools]
-py-modules = ["sublibmatching"]
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["SubLibMatching*"]

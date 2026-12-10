@@ -1,82 +1,76 @@
 ---
 name: sublibmatching
-description: Run SubLibMatching, MS/MS (MS2) library matching that suggests which substructure a query spectrum shares with an annotated reference spectrum. Use for .mgf or .msp spectra when the user wants substructure-level library matches, analogue or partial matches, fragment importance, or to build a substructure library (SubLib JSON), even if they don't name SubLibMatching.
+description: Run SubLibMatching, MS/MS (MS2) library matching that suggests which substructure a query spectrum shares with an annotated reference spectrum. Use for .mgf or .msp spectra when the user wants substructure-level library matches, analogue or partial matches, fragment importance, matches against the WFSR food-contaminant library, or to build a substructure library (SubLib JSON), even if they don't name SubLibMatching.
 ---
 
 # SubLibMatching
 
-Source: https://github.com/j-a-dietrich/SubLibMatching (Apache-2.0). Notes based on commit 8515852.
+Source: https://github.com/j-a-dietrich/SubLibMatching (Apache-2.0)
 
-For each query/reference pair it computes a compression-style similarity, ranks the shared fragments by intensity, and looks up the precomputed substructure of the top fragments. Substructures are approximations (graph search plus BertzCT ranking in MS2X), not confirmed identifications. Say so when reporting them.
+For each query/reference pair it computes the NapkinSimilarity score, ranks the shared fragments by their contribution, and looks up the precomputed substructure (from MS2X) of the top fragments of the reference spectrum. Substructures are approximations (graph search plus BertzCT ranking), not confirmed identifications. Say so when reporting them.
 
 ## Setup
 
+Check first whether it is installed (it is in the shared MEDUSA environment):
+
 ```bash
-git clone https://github.com/j-a-dietrich/SubLibMatching
-git clone https://github.com/j-a-dietrich/MS2X
-git clone https://github.com/j-a-dietrich/NapKinSimilarity
-pip install "matchms>=0.26,<0.34" "rdkit>=2024.3.5,<2025" "numpy>=2" numba find-mfs tqdm pandas
-export PYTHONPATH=SubLibMatching;MS2X;NapKinSimilarity\NapkinSimilarity
+python -c "from SubLibMatching import SubLibMatching"
 ```
 
-```python
-import numpy as np
-from NapkinSimilarity.napkin_similarity import run
+Otherwise (also installs MS2X and NapkinSimilarity):
 
-def score_spectra(query, reference, ppm=10):
-    score, mz, weights = run(query, reference, ppm)
-    ref_mz = reference.peaks.mz
-    # the library is keyed by reference m/z, not the query/reference average
-    snapped = [float(ref_mz[np.argmin(np.abs(ref_mz - m))]) for m in mz]
-    return float(score), snapped, [float(w) for w in weights], None
+```bash
+pip install git+https://github.com/j-a-dietrich/SubLibMatching
 ```
+
+## Resources
+
+- WFSR food-contaminant library (6993 spectra, positive mode): https://gnps.ucsd.edu/ProteoSAFe/gnpslibrary.jsp?library=WFSR-LIBRARY
+- Its precomputed substructure library `WFSR_SubLib.json`: https://zenodo.org/records/24744937
+
+A SubLib only works with the library it was built from (it is keyed by `spectrum_id` and reference m/z).
 
 ## Match queries
 
-Reference spectra need `spectrum_id` and `precursor_mz`; queries need `precursor_mz` (for neutral losses).
+Reference spectra need `spectrum_id`; all spectra need `precursor_mz` (for the losses).
 
 ```python
 from matchms.importing import load_from_mgf
-from SubLibMatching import SubLibMatching
 from rdkit import Chem
+from SubLibMatching import SubLibMatching
 
-refs = list(load_from_mgf("reference.mgf"))   # must be a list
+matcher = SubLibMatching("WFSR-LIBRARY.mgf")      # REFERENCE spectra: path or list of matchms spectra
+matcher.init_ref_library("WFSR_SubLib.json")
 queries = list(load_from_mgf("queries.mgf"))
 
-s = SubLibMatching(refs)                      # REFERENCE spectra, not queries
-s.init_ref_library("SubLib.json")
-df = s.predict(queries, threshold=0.5, top_X=3, ppm=10)
-df["match_substructure"] = df["match_substructure"].map(
-    lambda mols: [Chem.MolToSmiles(m) if m else None for m in mols]
-) if len(df) else []
+df = matcher.predict(queries, threshold=0.5, top_X=3, ppm=10, progress=True)
+df["ref_name"] = [matcher.ref_spectra[i].get("compound_name") for i in df["ref_idx"]]
+df["match_substructure"] = [[Chem.MolToSmiles(m) if m is not None else None for m in mols]
+                            for mols in df["match_substructure"]]
 df.to_csv("matches.csv", index=False)
 ```
 
-- Only pairs with `score > threshold` and at least one shared fragment are kept.
+- One row per pair with `score > threshold` and at least one shared fragment: `query_idx`, `ref_idx` (list positions), `score`, `match_mz` and `match_score` of the top `top_X` fragments, `certainty_score`, `match_substructure` (`None` where the library has no substructure for that fragment).
+- Matching takes roughly 0.05 s per query against the full WFSR library.
 - `symmetric=True` skips pairs with equal indices, for matching a list against itself.
-- `query_idx` and `ref_idx` are list positions.
-- Every matched reference `spectrum_id` must be in the library, or you get `KeyError`.
-- The README quickstart passes the query examples as references. Don't copy that unless self-matching is intended.
+- Every matched reference `spectrum_id` must be in the SubLib, or you get a `KeyError`.
 
-## Library
+## Reporting
 
-For the WFSR food-contaminant library (6993 spectra), the README points to a precomputed `WFSR_SubLib.json` at https://zenodo.org/records/24744937 (link not checked). Get the matching spectra from https://gnps.ucsd.edu/ProteoSAFe/gnpslibrary.jsp?library=WFSR-LIBRARY. A SubLib only works with the library it was built from.
+Per query, report the best few references (name, score) and the substructures of the top fragments. A high score suggests a close analogue or the same compound; a lower score with a meaningful shared substructure suggests a related compound. Neither is an identification without a reference standard.
 
-To build your own, each spectrum needs `spectrum_id` and `smiles`. The author reports about 8.5 hours for WFSR, so try a small subset first. Apply this patch, because a peak with no assignable formula otherwise raises `TypeError` and loses the whole run:
+## Build a SubLib for another library
+
+Each reference spectrum needs `spectrum_id` and `smiles`. The author reports about 8.5 hours for the WFSR library, so try a small subset first.
 
 ```python
-from ms2x import MS2X
 from SubLibMatching import SubLibMatching
 
-_dfs = MS2X.complete_dfs
-MS2X.complete_dfs = lambda self, mol, f: _dfs(self, mol, f) if f else set()
-
-refs_builder = SubLibMatching([])
-refs_builder.create_ref_library("reference.mgf", outfile_name="SubLib")
+SubLibMatching([]).create_ref_library("my_library.mgf", outfile_name="my_SubLib")   # writes my_SubLib.json
 ```
 
-The JSON is written only at the end, so split large libraries into chunks and merge the dictionaries. The substructure search has a 0.2 s time limit per fragment, so results can vary between machines.
+The JSON is written only at the end, so split large libraries into chunks and merge the dictionaries. `metakey`/`metavalue` restrict the build to spectra whose metadata field contains a value (e.g. `metakey="compound_name", metavalue="CE45"`).
 
 ## Citation
 
-The repo lists its citation as "coming soon". If using the WFSR library, also cite https://doi.org/10.1021/acs.analchem.5c03020.
+The repo lists its citation as "coming soon". When using the WFSR library, also cite https://doi.org/10.1021/acs.analchem.5c03020.

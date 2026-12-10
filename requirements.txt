@@ -1,5 +1,6 @@
-compression_distance==0.1.1
-matchms==0.29.0
-pandas==2.3.3
-rdkit==2024.9.6
-tqdm==4.70.1
+NapkinSimilarity @ git+https://github.com/j-a-dietrich/NapkinSimilarity.git
+ms2x @ git+https://github.com/j-a-dietrich/MS2X.git
+matchms>=0.27
+pandas>=2.2
+rdkit>=2024.3.5
+tqdm>=4.65
