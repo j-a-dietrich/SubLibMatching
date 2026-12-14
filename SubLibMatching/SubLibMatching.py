@@ -1,12 +1,13 @@
 import json
 import pickle
 
+import numpy as np
 import pandas as pd
 from matchms.importing import load_from_mgf, load_from_msp
 from rdkit import Chem
 from tqdm import tqdm
 
-from NapkinSimilarity import prepare_spectrum, score_prepared
+from NapkinSimilarity import prepare_library, prepare_spectrum, score_against_library, score_prepared
 
 
 def _load_spectra(spectra):
@@ -100,10 +101,14 @@ class SubLibMatching:
         """
         query_spectra = _load_spectra(query_spectra)
 
-        # Peaks/losses are extracted once per spectrum instead of once per pair.
+        # Peaks/losses of the references are extracted and packed once (and kept between calls);
+        # each query is then scored against the whole library in one compiled call, and the
+        # match details are only computed for the few references above the threshold.
         if self._ref_prepared is None or len(self._ref_prepared) != len(self.ref_spectra):
             self._ref_prepared = [prepare_spectrum(r) for r in self.ref_spectra]
-        ref_ids = [r.get("spectrum_id") for r in self.ref_spectra]
+            self._ref_packed = prepare_library(self._ref_prepared)
+            self._ref_ids = [r.get("spectrum_id") for r in self.ref_spectra]
+        ref_ids = self._ref_ids
 
         results = []
         iterator = enumerate(query_spectra)
@@ -111,13 +116,13 @@ class SubLibMatching:
             iterator = tqdm(iterator, total=len(query_spectra))
         for i, q_spec in iterator:
             q_prepared = prepare_spectrum(q_spec)
-            for ii, r_prepared in enumerate(self._ref_prepared):
+            scores, _, n_peak_matches = score_against_library(q_prepared, self._ref_packed, ppm)
+            for ii in np.flatnonzero((scores > threshold) & (n_peak_matches >= 1)):
+                ii = int(ii)
                 if symmetric and i == ii:
                     continue
-                score, match_mz, match_score, certainty_score = score_prepared(q_prepared, r_prepared, ppm)
-
-                if score <= threshold or len(match_score) < 1:
-                    continue
+                score, match_mz, match_score, certainty_score = score_prepared(
+                    q_prepared, self._ref_prepared[ii], ppm)
 
                 match_score, match_mz = zip(*sorted(zip(match_score, match_mz), reverse=True))
 
